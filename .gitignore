@@ -1,0 +1,4 @@
+*.class
+chap11/build/
+Compiler_Assignment/
+**/BACKEND_GUIDE.md
