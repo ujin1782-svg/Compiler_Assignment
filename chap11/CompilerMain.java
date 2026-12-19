@@ -37,10 +37,23 @@ public class CompilerMain {
             return;
         }
         try {
-            PrintStream out = (rest.size() > 1) ? new PrintStream(rest.get(1), "UTF-8") : System.out;
-            compile(rest.get(0), out);
-            if (out != System.out)
-                out.close();
+            if (rest.size() == 1) {
+                compile(rest.get(0), System.out);
+                return;
+            }
+            java.nio.file.Path source = java.nio.file.Paths.get(rest.get(0));
+            java.nio.file.Path output = java.nio.file.Paths.get(rest.get(1));
+            if (java.nio.file.Files.exists(output) && java.nio.file.Files.isSameFile(source, output))
+                throw new java.io.IOException("Input and output must be different files.");
+
+            // 컴파일에 실패해도 기존 출력 파일을 보존한다.
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            try (PrintStream out = new PrintStream(buffer, false, "UTF-8")) {
+                compile(rest.get(0), out);
+            }
+            try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(output)) {
+                buffer.writeTo(out);
+            }
         } catch (ParseException e) {
             System.err.println("Parse error in " + rest.get(0) + ":\n" + e);
             System.exit(2);
@@ -52,9 +65,10 @@ public class CompilerMain {
 
     static void compile(String path, PrintStream asm) throws ParseException, java.io.IOException {
         // 0. 파싱
-        java.io.InputStream in = new java.io.FileInputStream(path);
-        Program root = new MiniJavaParser(in).Goal();
-        in.close();
+        Program root;
+        try (java.io.InputStream in = new java.io.FileInputStream(path)) {
+            root = new MiniJavaParser(in).Goal();
+        }
 
         // 0. 타입 검사 (chap5) - 심볼 테이블을 IR 변환에서도 사용한다
         ErrorMsg error = new ErrorMsg();
